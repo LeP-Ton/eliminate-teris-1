@@ -68,6 +68,54 @@ final class GameIconPresentationTests: AchievementTestCase {
         }
     }
 
+    func testSmallBadgesKeepSilhouettesContrastAndDistinctLockedTiers() throws {
+        _ = NSApplication.shared
+        var lockedImages = Set<Data>()
+        for definition in AchievementDefinition.all {
+            let label = "成就 \(definition.id)"
+            func render(muted: Bool) throws -> NSBitmapImageRep {
+                let icon = AchievementIconCatalog.image(for: definition, muted: muted)
+                let small = NSImage(size: NSSize(width: 24, height: 24), flipped: true) { bounds in
+                    icon.draw(in: bounds, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                    return true
+                }
+                return try bitmap(small)
+            }
+            let locked = try render(muted: true)
+            let unlocked = try render(muted: false)
+            let ink = inkBounds(locked)
+            XCTAssertEqual(ink, inkBounds(unlocked), label)
+            XCTAssertGreaterThanOrEqual(ink.width, CGFloat(locked.pixelsWide) * 0.65, label)
+            XCTAssertGreaterThanOrEqual(ink.height, CGFloat(locked.pixelsHigh) * 0.65, label)
+            XCTAssertGreaterThan(ink.minX, 0, label)
+            XCTAssertGreaterThan(ink.minY, 0, label)
+            XCTAssertLessThan(ink.maxX, CGFloat(locked.pixelsWide), label)
+            XCTAssertLessThan(ink.maxY, CGFloat(locked.pixelsHigh), label)
+
+            // 仅比较不透明主体，排除边缘抗锯齿产生的颜色舍入误差。
+            var grayRange: CGFloat = 0
+            var highlights = 0, shadows = 0, saturated = 0
+            for y in 0..<locked.pixelsHigh {
+                for x in 0..<locked.pixelsWide {
+                    guard let gray = locked.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
+                          gray.alphaComponent > 0.9,
+                          let rgb = unlocked.colorAt(x: x, y: y)?.usingColorSpace(.sRGB) else { continue }
+                    grayRange = max(grayRange, abs(gray.redComponent - gray.greenComponent), abs(gray.blueComponent - gray.greenComponent))
+                    if gray.greenComponent > 0.63 { highlights += 1 }
+                    if gray.greenComponent < 0.40 { shadows += 1 }
+                    let channels = [rgb.redComponent, rgb.greenComponent, rgb.blueComponent]
+                    if (channels.max() ?? 0) - (channels.min() ?? 0) > 0.35 { saturated += 1 }
+                }
+            }
+            XCTAssertLessThan(grayRange, 0.025, label)
+            XCTAssertGreaterThan(highlights, 5, label)
+            XCTAssertGreaterThan(shadows, 5, label)
+            XCTAssertGreaterThan(saturated, 10, label)
+            lockedImages.insert(try XCTUnwrap(locked.representation(using: .png, properties: [:])))
+        }
+        XCTAssertEqual(lockedImages.count, AchievementDefinition.all.count, "锁定后仍应能区分各枚成就")
+    }
+
     func testHomeBadgesChangeFromGrayscaleToColorWhenUnlocked() throws {
         _ = NSApplication.shared
         let original = Localizer.shared.language

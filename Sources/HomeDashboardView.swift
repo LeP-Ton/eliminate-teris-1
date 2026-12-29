@@ -363,7 +363,7 @@ final class HomeAchievementButton: HomeButton {
         // 用可见轮廓对齐前层中心，保持与成就页相同的彩色和灰度图案。
         let artwork = AchievementIconCatalog.image(for: definition, muted: !unlocked)
         let ink = Self.visibleBounds(of: artwork, id: definition.id)
-        let scale = plate.height * 0.55 / max(ink.width, ink.height)
+        let scale = plate.height * 0.66 / max(ink.width, ink.height)
         artwork.draw(in: NSRect(x: plate.midX - ink.midX * scale, y: plate.midY - ink.midY * scale,
                                 width: artwork.size.width * scale, height: artwork.size.height * scale),
                      from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)

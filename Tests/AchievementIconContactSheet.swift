@@ -1,25 +1,36 @@
 import Cocoa
 @testable import EliminateTeris1
 
-/// 仅测试使用的静态图标总览，正式应用没有预览入口或预览页面。
+/// 仅测试使用。左侧放大检查切面，右侧按成就列表的真实尺寸检查锁定态。
 final class AchievementIconContactSheet: NSView {
     override var isFlipped: Bool { true }
     static let width: CGFloat = 760
-    static let cell: CGFloat = 126
-    static let height: CGFloat = 8 * cell + 40
+    static let cell: CGFloat = 118
+    static let height: CGFloat = 8 * cell + 68
 
     override func draw(_ dirtyRect: NSRect) {
-        HomeStyle.background.setFill(); bounds.fill()
-        HomeStyle.text("成就徽章 · 测试总览", in: NSRect(x: 16, y: 8, width: bounds.width - 32, height: 28), size: 18, weight: .bold)
-        let width = bounds.width / 4
+        typealias Style = HomeDashboardStyle
+        Style.navy.setFill()
+        bounds.fill()
+        Style.mark(in: NSRect(x: 27, y: 21, width: 10, height: 21))
+        Style.text("成就图鉴", in: NSRect(x: 46, y: 15, width: 200, height: 32), size: 21, weight: .bold)
+        Style.text("解锁  /  锁定", in: NSRect(x: bounds.maxX - 189, y: 22, width: 160, height: 20),
+                   size: 12, weight: .medium, color: Style.muted, alignment: .right)
+        let width = (bounds.width - 40) / 4
         for (index, definition) in AchievementDefinition.all.enumerated() {
-            let rect = NSRect(x: CGFloat(index % 4) * width, y: 40 + CGFloat(index / 4) * Self.cell, width: width, height: Self.cell)
-            AchievementIconCatalog.image(for: definition).draw(in: NSRect(x: rect.midX - 30, y: rect.minY + 8, width: 60, height: 60),
-                                                               from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            HomeStyle.text(AchievementText.string(definition.titleKey), in: NSRect(x: rect.minX + 4, y: rect.minY + 78, width: width - 8, height: 22),
-                           size: 13, weight: .semibold, alignment: .center)
-            HomeStyle.text(String(format: "%02d", definition.id), in: NSRect(x: rect.minX, y: rect.minY + 103, width: width, height: 18),
-                           size: 10, color: HomeStyle.secondary, alignment: .center)
+            let rect = NSRect(x: 20 + CGFloat(index % 4) * width, y: 56 + CGFloat(index / 4) * Self.cell,
+                              width: width, height: Self.cell)
+            Style.panel.setFill()
+            NSRect(x: rect.minX + 6, y: rect.minY, width: width - 12, height: 1).fill()
+            for muted in [false, true] {
+                let size: CGFloat = muted ? 30 : 76
+                let x = rect.midX + (muted ? 43 : -18)
+                let target = NSRect(x: x - size / 2, y: rect.minY + 45 - size / 2, width: size, height: size)
+                AchievementIconCatalog.image(for: definition, muted: muted).draw(
+                    in: target, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            }
+            let caption = NSRect(x: rect.minX + 3, y: rect.minY + 84, width: width - 6, height: 22)
+            Style.text(AchievementText.string(definition.titleKey), in: caption, size: 13, weight: .semibold, alignment: .center)
         }
     }
 }
