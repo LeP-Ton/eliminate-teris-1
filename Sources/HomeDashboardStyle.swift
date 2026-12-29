@@ -70,6 +70,31 @@ enum HomeDashboardStyle {
         face.stroke()
     }
 
+    /// 游戏模式和成就共用图标前层，厚度、受光和斜边随同一块面板缩放。
+    static func drawIconPlate(_ plate: NSRect, tint: CGFloat = 0) {
+        let depth = min(3.5, plate.height * 0.07)
+        let side = color(0x09151E)
+        let activeSide = color(0x12424B)
+        (side.blended(withFraction: tint, of: activeSide) ?? side).setFill()
+        slant(plate.offsetBy(dx: depth, dy: depth)).fill()
+
+        let upper = color(0x354858)
+        let lower = color(0x162631)
+        let edge = color(0x617889)
+        surface(plate,
+                colors: [upper.blended(withFraction: tint, of: color(0x236570)) ?? upper,
+                         lower.blended(withFraction: tint, of: color(0x0D303A)) ?? lower],
+                border: edge.blended(withFraction: tint * 0.72, of: cyan) ?? edge)
+
+        // 只提亮前层受光的一段上沿，让下沿的侧面保有厚度。
+        let cut = edgeOffset(for: plate.height)
+        let light = color(0xB4D3E8).blended(withFraction: tint * 0.55, of: cyan) ?? cyan
+        let highlight = NSRect(x: plate.minX + cut + 1.3, y: plate.minY + 1,
+                               width: (plate.width - cut) * 0.81, height: 1)
+        NSGradient(starting: light.withAlphaComponent(0.78), ending: light.withAlphaComponent(0))?
+            .draw(in: highlight, angle: 0)
+    }
+
     static func line(from start: NSPoint, to end: NSPoint, color: NSColor, width: CGFloat = 1) {
         let path = NSBezierPath()
         path.move(to: start)

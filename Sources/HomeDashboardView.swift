@@ -169,7 +169,7 @@ final class HomeModeButton: HomeButton {
         let stroke = HomeDashboardStyle.border.blended(withFraction: tint, of: cyan) ?? cyan
         HomeDashboardStyle.surface(face, colors: colors, border: stroke,
                                    lineWidth: 1 + 1.7 * effect.selection)
-        drawIconPlate(iconPlateRect, tint: tint)
+        HomeDashboardStyle.drawIconPlate(iconPlateRect, tint: tint)
         drawModeIcon(in: modeIconRect, color: HomeDashboardStyle.ink.blended(withFraction: effect.selection, of: cyan) ?? cyan)
         let textX = face.minX + face.height * 0.83 + min(48, face.height * 0.56) + 13
         let textWidth = face.maxX - textX - max(31, face.height * 0.67)
@@ -185,31 +185,6 @@ final class HomeModeButton: HomeButton {
         HomeDashboardStyle.description(description, in: NSRect(x: textX, y: descriptionY,
                                                                width: descriptionWidth, height: face.maxY - descriptionY - 5),
                                        preferred: min(16, face.height * 0.23))
-    }
-
-    private func drawIconPlate(_ plate: NSRect, tint: CGFloat) {
-        let depth = min(3.5, plate.height * 0.07)
-        let side = HomeDashboardStyle.color(0x09151E)
-        let activeSide = HomeDashboardStyle.color(0x12424B)
-        (side.blended(withFraction: tint, of: activeSide) ?? side).setFill()
-        HomeDashboardStyle.slant(plate.offsetBy(dx: depth, dy: depth)).fill()
-
-        let upper = HomeDashboardStyle.color(0x354858)
-        let lower = HomeDashboardStyle.color(0x162631)
-        let edge = HomeDashboardStyle.color(0x617889)
-        let cyan = HomeDashboardStyle.cyan
-        HomeDashboardStyle.surface(plate,
-                                   colors: [upper.blended(withFraction: tint, of: HomeDashboardStyle.color(0x236570)) ?? upper,
-                                            lower.blended(withFraction: tint, of: HomeDashboardStyle.color(0x0D303A)) ?? lower],
-                                   border: edge.blended(withFraction: tint * 0.72, of: cyan) ?? edge)
-
-        // 只提亮前层受光的一段上沿，让下沿的侧面保有厚度。
-        let cut = HomeDashboardStyle.edgeOffset(for: plate.height)
-        let light = HomeDashboardStyle.color(0xB4D3E8).blended(withFraction: tint * 0.55, of: cyan) ?? cyan
-        let highlight = NSRect(x: plate.minX + cut + 1.3, y: plate.minY + 1,
-                               width: (plate.width - cut) * 0.81, height: 1)
-        NSGradient(starting: light.withAlphaComponent(0.78), ending: light.withAlphaComponent(0))?
-            .draw(in: highlight, angle: 0)
     }
 
     private func drawModeIcon(in rect: NSRect, color: NSColor) {
@@ -325,8 +300,8 @@ private final class HomeTouchBarGuideView: NSView {
     }
 }
 
-private final class HomeAchievementButton: HomeButton {
-    private static let iconSize: CGFloat = 24
+final class HomeAchievementButton: HomeButton {
+    static let iconPlateClearance: CGFloat = 7
     private static var iconBounds: [Int: NSRect] = [:]
     private(set) var definition: AchievementDefinition?
     private var unlocked = false
@@ -344,31 +319,62 @@ private final class HomeAchievementButton: HomeButton {
         self.unlocked = unlocked
         displayedLanguage = language
         displayedProgress = progress
-        toolTip = AchievementText.string(definition.descriptionKey) + "\n" + AchievementText.progress(definition, manager: manager)
+        // 长名称可能在卡片上省略，悬停时仍可读到完整标题。
+        toolTip = [AchievementText.string(definition.titleKey), AchievementText.string(definition.descriptionKey),
+                   AchievementText.progress(definition, manager: manager)].joined(separator: "\n")
         setAccessibilityLabel(AchievementText.title(definition, manager: manager))
         needsDisplay = true
     }
 
+    var faceRect: NSRect {
+        let top = Self.iconPlateClearance
+        return NSRect(x: 0.5, y: top + 0.5 + feedback.values.press * 0.5,
+                      width: bounds.width - 1, height: max(0, bounds.height - top - 1))
+    }
+
+    var iconPlateRect: NSRect {
+        let face = faceRect
+        // 窄窗口也保留五枚成就，略缩前层给名称留白。
+        let height = min(45, face.height * 0.77, face.width * 0.22)
+        return NSRect(x: face.minX + 2, y: face.minY - Self.iconPlateClearance + 0.5,
+                      width: height + HomeDashboardStyle.edgeOffset(for: height), height: height)
+    }
+
+    var statusCenter: NSPoint {
+        NSPoint(x: bounds.maxX - min(37, bounds.width * 0.19), y: faceRect.midY)
+    }
+
+    override var focusRingMaskBounds: NSRect { faceRect.union(iconPlateRect) }
+
+    override func drawFocusRingMask() {
+        HomeDashboardStyle.slant(faceRect).fill()
+        HomeDashboardStyle.slant(iconPlateRect).fill()
+    }
+
     override func draw(_ dirtyRect: NSRect) {
-        guard let definition else { return }
-        let effect = feedback.values
-        let border = HomeDashboardStyle.border.blended(withFraction: effect.hover * 0.66, of: HomeDashboardStyle.cyan) ?? HomeDashboardStyle.border
-        HomeDashboardStyle.surface(bounds.insetBy(dx: 0.5, dy: 0.5).offsetBy(dx: 0, dy: effect.press),
-                                   colors: [HomeDashboardStyle.color(0x212D37), HomeDashboardStyle.color(0x101B26)],
+        guard let definition, faceRect.height > 0, bounds.width > 1 else { return }
+        let face = faceRect
+        let plate = iconPlateRect
+        let hover = feedback.values.hover
+        let border = HomeDashboardStyle.border.blended(withFraction: hover * 0.66, of: HomeDashboardStyle.cyan) ?? HomeDashboardStyle.border
+        HomeDashboardStyle.surface(face, colors: [HomeDashboardStyle.color(0x212D37), HomeDashboardStyle.color(0x101B26)],
                                    border: border)
-        let title = AchievementText.string(definition.titleKey)
-        // 仅成就图案与文字作为一组居中；完成/锁定状态独立固定在左侧。
-        // 窄窗口先缩小字级，再按完整字符截短，避免较短的名称也出现省略号。
-        let color = unlocked ? HomeDashboardStyle.ink : HomeDashboardStyle.muted
-        // 与成就页共用彩色和灰度图案，标题颜色只影响文字。
+        HomeDashboardStyle.drawIconPlate(plate, tint: hover * 0.26)
+        // 用可见轮廓对齐前层中心，保持与成就页相同的彩色和灰度图案。
         let artwork = AchievementIconCatalog.image(for: definition, muted: !unlocked)
-        let artworkBounds = Self.visibleBounds(of: artwork, id: definition.id)
-        let artworkScale = Self.iconSize / max(artworkBounds.width, artworkBounds.height)
-        let fixedWidth = ceil(artworkBounds.width * artworkScale) + 9
-        // 覆盖状态图标及抗锯齿边缘，并为图文居中在另一侧预留同等空间。
-        let statusX = max(14, HomeDashboardStyle.edgeOffset(for: bounds.height / 2) + 4)
-        let availableWidth = max(0, floor(bounds.width - (statusX + 22) * 2 - fixedWidth))
-        let preferredSize = min(17, max(12, bounds.height * 0.28))
+        let ink = Self.visibleBounds(of: artwork, id: definition.id)
+        let scale = plate.height * 0.55 / max(ink.width, ink.height)
+        artwork.draw(in: NSRect(x: plate.midX - ink.midX * scale, y: plate.midY - ink.midY * scale,
+                                width: artwork.size.width * scale, height: artwork.size.height * scale),
+                     from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+        drawStatus(at: statusCenter)
+
+        // 标题略向右补偿前层的宽度，左右均保留空隙，长名称先缩小再按字符截短。
+        let centerX = face.midX + 6
+        let availableWidth = max(0, floor(2 * min(centerX - plate.maxX, statusCenter.x - 15 - centerX)))
+        let title = AchievementText.string(definition.titleKey)
+        let color = unlocked ? HomeDashboardStyle.ink : HomeDashboardStyle.muted
+        let preferredSize = min(17, max(12, face.height * 0.28))
         let titleSize = GameLobbyStyle.fittedSize(title, width: availableWidth - 2, preferred: preferredSize,
                                                   minimum: 12, weight: .bold)
         let font = NSFont.systemFont(ofSize: titleSize, weight: .bold)
@@ -385,24 +391,32 @@ private final class HomeAchievementButton: HomeButton {
         // 按截断后字形的实际轮廓居中，兼顾没有下伸笔画的标题和各语言的字体回退。
         let tilt = CGAffineTransform(a: 1, b: 0, c: HomeDashboardStyle.letterSlant, d: 1, tx: 0, ty: 0)
         let textBounds = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds).applying(tilt)
-        let titleWidth = displayedTitle.isEmpty || textBounds.isNull ? 0 : textBounds.width
-        let startX = bounds.midX - (fixedWidth + titleWidth) / 2
-        let status = unlocked ? "checkmark.circle.fill" : "lock.fill"
-        HomeStyle.symbol(status, in: NSRect(x: statusX, y: bounds.midY - 9, width: 18, height: 18),
-                         color: unlocked ? HomeDashboardStyle.green : HomeDashboardStyle.muted)
-        artwork.draw(in: NSRect(x: startX - artworkBounds.minX * artworkScale, y: bounds.midY - artworkBounds.midY * artworkScale,
-                               width: artwork.size.width * artworkScale, height: artwork.size.height * artworkScale),
-                     from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        if titleWidth > 0, let context = NSGraphicsContext.current?.cgContext {
+        if !textBounds.isEmpty, let context = NSGraphicsContext.current?.cgContext {
             context.saveGState()
             // 当前视图的 y 向下，文字绘制坐标的 y 向上。
-            context.translateBy(x: startX + fixedWidth - textBounds.minX, y: bounds.midY + textBounds.midY)
+            context.translateBy(x: centerX - textBounds.midX, y: face.midY + textBounds.midY)
             context.scaleBy(x: 1, y: -1)
             context.textMatrix = tilt
             context.textPosition = .zero
             CTLineDraw(line, context)
             context.restoreGState()
         }
+    }
+
+    private func drawStatus(at center: NSPoint) {
+        guard unlocked else {
+            HomeStyle.symbol("lock.fill", in: NSRect(x: center.x - 8, y: center.y - 8, width: 16, height: 16),
+                             color: HomeDashboardStyle.muted)
+            return
+        }
+        // 直切端点和尖角与斜卡呼应，去掉原来的圆形底板。
+        let check = NSBezierPath()
+        check.move(to: NSPoint(x: center.x - 6, y: center.y - 0.6))
+        check.line(to: NSPoint(x: center.x - 2.4, y: center.y + 4))
+        check.line(to: NSPoint(x: center.x + 6.7, y: center.y - 4.8))
+        check.lineWidth = 2.6
+        HomeDashboardStyle.green.setStroke()
+        check.stroke()
     }
 
     private static func visibleBounds(of artwork: NSImage, id: Int) -> NSRect {
@@ -486,11 +500,14 @@ final class HomeAchievementPathView: NSView {
         let gap: CGFloat = 10
         let columns = min(badges.count, max(5, Int((width + gap) / 193)))
         let badgeWidth = max(0, width - CGFloat(columns - 1) * gap) / CGFloat(columns)
-        let rowY = min(71, bounds.height * 0.46)
+        // 保持主卡原有基线，把凸出部分纳入按钮，避免绘制裁切并支持点击。
+        let clearance = HomeAchievementButton.iconPlateClearance
+        let rowY = min(bounds.height, max(all.frame.maxY + clearance, min(71, bounds.height * 0.46)))
         for (index, badge) in badges.enumerated() {
             badge.isHidden = index >= columns
             guard !badge.isHidden else { continue }
-            badge.frame = NSRect(x: CGFloat(index) * (badgeWidth + gap), y: rowY, width: badgeWidth, height: min(62, bounds.height - rowY))
+            badge.frame = NSRect(x: CGFloat(index) * (badgeWidth + gap), y: rowY - clearance,
+                                 width: badgeWidth, height: min(62, bounds.height - rowY) + clearance)
         }
     }
 

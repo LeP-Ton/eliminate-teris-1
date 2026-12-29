@@ -79,22 +79,33 @@ final class GameIconPresentationTests: AchievementTestCase {
             defaults.set(["version": 1, "unlocked": unlocked, "metrics": [:]], forKey: AchievementsManager.storageKey)
             path.refresh(manager: AchievementsManager(defaults: defaults))
             path.layoutSubtreeIfNeeded()
-            let badges = path.subviews.compactMap { $0 as? HomeButton }.filter { !$0.isHidden && $0.toolTip != nil }
+            let badges = path.subviews.compactMap { $0 as? HomeAchievementButton }.filter { !$0.isHidden }
             XCTAssertEqual(badges.count, 5)
             for badge in badges {
                 let pixels = try XCTUnwrap(badge.bitmapImageRepForCachingDisplay(in: badge.bounds))
                 badge.cacheDisplay(in: badge.bounds, to: pixels)
-                // 排除左侧绿色对勾，只统计图案所在区域的高饱和度像素。
+                // 只统计左上前层，右侧绿色对勾不能被视为彩色图案。
+                let plate = badge.iconPlateRect
                 let scale = CGFloat(pixels.pixelsWide) / badge.bounds.width
                 var colorfulPixels = 0
                 for y in 0..<pixels.pixelsHigh {
-                    for x in Int(44 * scale)..<(pixels.pixelsWide / 2) {
+                    for x in Int(plate.minX * scale)..<Int(plate.maxX * scale) {
                         guard let color = pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.5 else { continue }
                         let channels = [color.redComponent, color.greenComponent, color.blueComponent]
                         if (channels.max() ?? 0) - (channels.min() ?? 0) > 0.35 { colorfulPixels += 1 }
                     }
                 }
                 let name = badge.accessibilityLabel() ?? "成就"
+                // 对勾下折点应为绿色，上方留空。圆形实底会把两处同时填满。
+                let center = badge.statusCenter
+                func isGreen(_ offsetY: CGFloat) throws -> Bool {
+                    let x = Int((center.x - 2.4) * scale)
+                    let y = Int((center.y + offsetY) * CGFloat(pixels.pixelsHigh) / badge.bounds.height)
+                    let color = try XCTUnwrap(pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB))
+                    return color.greenComponent - color.redComponent > 0.3
+                }
+                XCTAssertFalse(try isGreen(-4), name)
+                XCTAssertEqual(try isGreen(3.5), !unlocked.isEmpty, name)
                 if unlocked.isEmpty {
                     XCTAssertEqual(colorfulPixels, 0, "\(name) 未解锁时应显示灰度图案")
                 } else {
@@ -171,7 +182,7 @@ final class GameIconPresentationTests: AchievementTestCase {
         try XCTUnwrap(bitmap.representation(using: .png, properties: [:])).write(to: FileManager.default.temporaryDirectory.appendingPathComponent("eliminate-game-badge-labels.png"))
     }
 
-    func testHomeBadgesStayCenteredAtFullscreenWidths() throws {
+    func testHomeBadgePlatesTitlesAndStatusAcrossWindowWidths() throws {
         _ = NSApplication.shared
         let original = Localizer.shared.language
         defer { Localizer.shared.setLanguage(original) }
@@ -187,41 +198,56 @@ final class GameIconPresentationTests: AchievementTestCase {
                     home.setFrameSize(NSSize(width: width, height: width > 1440 ? 1080 : 800))
                     home.refresh(snapshot: snapshot, mode: .free, manager: progress)
                     home.layoutSubtreeIfNeeded()
-                    let badges = home.achievementPath.subviews.compactMap { $0 as? HomeButton }.filter { !$0.isHidden && $0.toolTip != nil }
+                    let badges = home.achievementPath.subviews.compactMap { $0 as? HomeAchievementButton }.filter { !$0.isHidden }
                     XCTAssertGreaterThanOrEqual(badges.count, 5)
                     for badge in badges {
                         let name = badge.accessibilityLabel() ?? "成就"
+                        let context = "\(language.rawValue) / \(width) / \(name)"
+                        let definition = try XCTUnwrap(badge.definition)
+                        XCTAssertTrue(badge.toolTip?.hasPrefix(AchievementText.string(definition.titleKey)) == true, context)
+                        let plate = badge.iconPlateRect
+                        let face = badge.faceRect
+                        XCTAssertTrue(badge.bounds.contains(plate), context)
+                        XCTAssertGreaterThan(face.minY - plate.minY, 5, context)
+                        XCTAssertLessThan(plate.maxY, face.maxY, context)
+                        let top = NSPoint(x: plate.midX, y: plate.minY + 3)
+                        XCTAssertTrue(home.achievementPath.hitTest(badge.convert(top, to: home)) === badge, context)
+
                         let pixels = try XCTUnwrap(badge.bitmapImageRepForCachingDisplay(in: badge.bounds))
                         badge.cacheDisplay(in: badge.bounds, to: pixels)
                         let scale = CGFloat(pixels.pixelsWide) / badge.bounds.width
                         let verticalScale = CGFloat(pixels.pixelsHigh) / badge.bounds.height
-                        var minX = pixels.pixelsWide, minY = pixels.pixelsHigh, maxX = -1, maxY = -1
-                        var statusMinX = pixels.pixelsWide, statusMaxX = -1
-                        // 状态标记单独检查；按亮度将图案与文字从深色卡面中提取。
-                        let statusCenter = max(14, HomeDashboardStyle.edgeOffset(for: badge.bounds.height / 2) + 4) + 9
-                        let insetX = Int(8 * scale), insetY = Int(4 * verticalScale)
-                        for y in stride(from: insetY, to: pixels.pixelsHigh - insetY, by: 2) {
-                            for x in stride(from: insetX, to: pixels.pixelsWide - insetX, by: 2) {
+                        let raisedPixel = try XCTUnwrap(pixels.colorAt(x: Int(top.x * scale), y: Int(top.y * verticalScale)))
+                        XCTAssertGreaterThan(raisedPixel.alphaComponent, 0.7, context)
+
+                        // 分开测量前层图案、居中标题和右侧状态的实际像素轮廓。
+                        var icon = NSRect.null, title = NSRect.null, status = NSRect.null
+                        let statusX = badge.statusCenter.x
+                        for y in stride(from: Int(6 * verticalScale), to: pixels.pixelsHigh - Int(4 * verticalScale), by: 2) {
+                            for x in stride(from: Int(8 * scale), to: pixels.pixelsWide - Int(8 * scale), by: 2) {
                                 guard let color = pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB),
                                       color.alphaComponent > 0.5,
-                                      max(color.redComponent, color.greenComponent, color.blueComponent) > 0.58 else { continue }
-                                if CGFloat(x) / scale < statusCenter + 11 {
-                                    statusMinX = min(statusMinX, x); statusMaxX = max(statusMaxX, x)
+                                      max(color.redComponent, color.greenComponent, color.blueComponent) > 0.60 else { continue }
+                                let point = NSRect(x: CGFloat(x) / scale, y: CGFloat(y) / verticalScale,
+                                                   width: 1 / scale, height: 1 / verticalScale)
+                                if point.midX < plate.maxX - 4 {
+                                    icon = icon.union(point)
+                                } else if point.midX > statusX - 12 {
+                                    status = status.union(point)
                                 } else {
-                                    minX = min(minX, x); maxX = max(maxX, x)
-                                    minY = min(minY, y); maxY = max(maxY, y)
+                                    title = title.union(point)
                                 }
                             }
                         }
-                        XCTAssertGreaterThan(maxX, minX)
-                        XCTAssertGreaterThan(statusMaxX, statusMinX, "完成/锁定标记应独立保留在左侧")
-                        XCTAssertEqual(CGFloat(statusMinX + statusMaxX + 1) / (2 * scale), statusCenter, accuracy: 2,
-                                       "状态标记与斜边的间距不应随名称或窗口宽度改变")
-                        let centerX = CGFloat(minX + maxX + 1) / (2 * scale)
-                        let centerY = CGFloat(minY + maxY + 1) / (2 * verticalScale)
-                        // 与实际绘制相比，隔点取样及浅色边缘过滤会略微改变测得的轮廓。
-                        XCTAssertEqual(centerX, badge.bounds.midX, accuracy: 5, "\(language.rawValue) / \(width) / \(name)：仅成就图案与文字水平居中")
-                        XCTAssertEqual(centerY, badge.bounds.midY, accuracy: 4, "\(language.rawValue) / \(width) / \(name)：标签图文应垂直居中")
+                        XCTAssertFalse(icon.isNull || title.isNull || status.isNull, context)
+                        XCTAssertEqual(icon.midX, plate.midX, accuracy: 4, context)
+                        XCTAssertEqual(icon.midY, plate.midY, accuracy: 4, context)
+                        XCTAssertEqual(title.midX, face.midX + 6, accuracy: 3, context)
+                        XCTAssertEqual(title.midY, face.midY, accuracy: 3, context)
+                        XCTAssertEqual(status.midX, badge.bounds.maxX - min(37, badge.bounds.width * 0.19), accuracy: 2, context)
+                        XCTAssertEqual(status.midY, face.midY, accuracy: 2, context)
+                        XCTAssertGreaterThan(title.minX - icon.maxX, 4, context)
+                        XCTAssertGreaterThan(status.minX - title.maxX, 4, context)
                     }
                     if language == .chineseSimplified, width == 1920, !unlocked.isEmpty {
                         let rect = try XCTUnwrap(badges.map(\.frame).reduce(nil as NSRect?) { $0?.union($1) ?? $1 })
