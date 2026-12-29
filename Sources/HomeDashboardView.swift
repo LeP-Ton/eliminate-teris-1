@@ -326,9 +326,8 @@ private final class HomeTouchBarGuideView: NSView {
 }
 
 private final class HomeAchievementButton: HomeButton {
-    private static let iconSize: CGFloat = 28
-    private static var iconBounds: [String: NSRect] = [:]
-    private static var icons: [String: NSImage] = [:]
+    private static let iconSize: CGFloat = 24
+    private static var iconBounds: [Int: NSRect] = [:]
     private(set) var definition: AchievementDefinition?
     private var unlocked = false
     private var displayedLanguage: AppLanguage?
@@ -360,11 +359,12 @@ private final class HomeAchievementButton: HomeButton {
         let title = AchievementText.string(definition.titleKey)
         // 仅成就图案与文字作为一组居中；完成/锁定状态独立固定在左侧。
         // 窄窗口先缩小字级，再按完整字符截短，避免较短的名称也出现省略号。
-        let key = "\(definition.id).\(unlocked)"
         let color = unlocked ? HomeDashboardStyle.ink : HomeDashboardStyle.muted
-        let artwork = Self.icon(for: definition, color: color, key: key)
-        let artworkBounds = Self.visibleBounds(of: artwork, key: key)
-        let fixedWidth = ceil(artworkBounds.width) + 9
+        // 与成就页共用彩色和灰度图案，标题颜色只影响文字。
+        let artwork = AchievementIconCatalog.image(for: definition, muted: !unlocked)
+        let artworkBounds = Self.visibleBounds(of: artwork, id: definition.id)
+        let artworkScale = Self.iconSize / max(artworkBounds.width, artworkBounds.height)
+        let fixedWidth = ceil(artworkBounds.width * artworkScale) + 9
         // 覆盖状态图标及抗锯齿边缘，并为图文居中在另一侧预留同等空间。
         let statusX = max(14, HomeDashboardStyle.edgeOffset(for: bounds.height / 2) + 4)
         let availableWidth = max(0, floor(bounds.width - (statusX + 22) * 2 - fixedWidth))
@@ -390,8 +390,8 @@ private final class HomeAchievementButton: HomeButton {
         let status = unlocked ? "checkmark.circle.fill" : "lock.fill"
         HomeStyle.symbol(status, in: NSRect(x: statusX, y: bounds.midY - 9, width: 18, height: 18),
                          color: unlocked ? HomeDashboardStyle.green : HomeDashboardStyle.muted)
-        artwork.draw(in: NSRect(x: startX - artworkBounds.minX, y: bounds.midY - artworkBounds.midY,
-                               width: Self.iconSize, height: Self.iconSize),
+        artwork.draw(in: NSRect(x: startX - artworkBounds.minX * artworkScale, y: bounds.midY - artworkBounds.midY * artworkScale,
+                               width: artwork.size.width * artworkScale, height: artwork.size.height * artworkScale),
                      from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         if titleWidth > 0, let context = NSGraphicsContext.current?.cgContext {
             context.saveGState()
@@ -405,33 +405,9 @@ private final class HomeAchievementButton: HomeButton {
         }
     }
 
-    private static func icon(for definition: AchievementDefinition, color: NSColor, key: String) -> NSImage {
-        if let icon = icons[key] { return icon }
-        let symbols = [
-            1: "trophy", 2: "waveform", 3: "flag", 4: "sparkle", 5: "square.stack",
-            6: "square.3.layers.3d", 7: "link", 8: "wifi", 9: "point.topleft.down.to.point.bottomright.curvepath",
-            10: "stopwatch", 11: "stopwatch", 12: "stopwatch", 13: "flag.checkered", 14: "scope",
-            15: "scope", 16: "flag.checkered", 20: "ticket",
-        ]
-        let size = NSSize(width: iconSize, height: iconSize)
-        let icon = NSImage(size: size, flipped: true) { rect in
-            if let symbol = symbols[definition.id] {
-                GameIconRenderer.drawSymbol(symbol, in: rect, color: color)
-            } else {
-                AchievementIconCatalog.image(for: definition, muted: false)
-                    .draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-                color.setFill()
-                rect.fill(using: .sourceAtop)
-            }
-            return true
-        }
-        icons[key] = icon
-        return icon
-    }
-
-    private static func visibleBounds(of artwork: NSImage, key: String) -> NSRect {
-        if let cached = iconBounds[key] { return cached }
-        let canvas = NSRect(x: 0, y: 0, width: iconSize, height: iconSize)
+    private static func visibleBounds(of artwork: NSImage, id: Int) -> NSRect {
+        if let cached = iconBounds[id] { return cached }
+        let canvas = NSRect(origin: .zero, size: artwork.size)
         guard let data = artwork.tiffRepresentation, let image = NSBitmapImageRep(data: data) else { return canvas }
         var left = image.pixelsWide, right = -1, top = image.pixelsHigh, bottom = -1
         // 忽略透明留白与抗锯齿细边，用图案轮廓对齐。
@@ -443,11 +419,11 @@ private final class HomeAchievementButton: HomeButton {
             }
         }
         guard left <= right, top <= bottom else { return canvas }
-        let scaleX = iconSize / CGFloat(image.pixelsWide)
-        let scaleY = iconSize / CGFloat(image.pixelsHigh)
+        let scaleX = canvas.width / CGFloat(image.pixelsWide)
+        let scaleY = canvas.height / CGFloat(image.pixelsHigh)
         let result = NSRect(x: CGFloat(left) * scaleX, y: CGFloat(top) * scaleY,
                             width: CGFloat(right - left + 1) * scaleX, height: CGFloat(bottom - top + 1) * scaleY)
-        iconBounds[key] = result
+        iconBounds[id] = result
         return result
     }
 }

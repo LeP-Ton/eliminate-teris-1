@@ -68,6 +68,42 @@ final class GameIconPresentationTests: AchievementTestCase {
         }
     }
 
+    func testHomeBadgesChangeFromGrayscaleToColorWhenUnlocked() throws {
+        _ = NSApplication.shared
+        let original = Localizer.shared.language
+        defer { Localizer.shared.setLanguage(original) }
+        Localizer.shared.setLanguage(.chineseSimplified)
+        let path = HomeAchievementPathView(frame: NSRect(x: 0, y: 0, width: 1120, height: 140))
+        // 两次刷新保持前五枚成就的顺序，检查已有按钮能否随解锁切换配色。
+        for unlocked in [[], [1, 2, 3, 4, 5]] {
+            defaults.set(["version": 1, "unlocked": unlocked, "metrics": [:]], forKey: AchievementsManager.storageKey)
+            path.refresh(manager: AchievementsManager(defaults: defaults))
+            path.layoutSubtreeIfNeeded()
+            let badges = path.subviews.compactMap { $0 as? HomeButton }.filter { !$0.isHidden && $0.toolTip != nil }
+            XCTAssertEqual(badges.count, 5)
+            for badge in badges {
+                let pixels = try XCTUnwrap(badge.bitmapImageRepForCachingDisplay(in: badge.bounds))
+                badge.cacheDisplay(in: badge.bounds, to: pixels)
+                // 排除左侧绿色对勾，只统计图案所在区域的高饱和度像素。
+                let scale = CGFloat(pixels.pixelsWide) / badge.bounds.width
+                var colorfulPixels = 0
+                for y in 0..<pixels.pixelsHigh {
+                    for x in Int(44 * scale)..<(pixels.pixelsWide / 2) {
+                        guard let color = pixels.colorAt(x: x, y: y)?.usingColorSpace(.sRGB), color.alphaComponent > 0.5 else { continue }
+                        let channels = [color.redComponent, color.greenComponent, color.blueComponent]
+                        if (channels.max() ?? 0) - (channels.min() ?? 0) > 0.35 { colorfulPixels += 1 }
+                    }
+                }
+                let name = badge.accessibilityLabel() ?? "成就"
+                if unlocked.isEmpty {
+                    XCTAssertEqual(colorfulPixels, 0, "\(name) 未解锁时应显示灰度图案")
+                } else {
+                    XCTAssertGreaterThan(colorfulPixels, 10, "\(name) 解锁后应显示彩色图案")
+                }
+            }
+        }
+    }
+
     func testProductionPanelHasNoIconPreviewEntryAndDoesNotChangeProgress() throws {
         _ = NSApplication.shared
         let original = Localizer.shared.language

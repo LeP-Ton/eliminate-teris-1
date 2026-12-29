@@ -1,6 +1,8 @@
 # Agent 文档索引
 
 ## 当前变更文档
+`workflow/20261229211508-match-home-achievement-colors.md` - 会话-163 起首页与成就页共用灰度和彩色图案，解锁后显示原版彩色渐变。
+`workflow/20261128112029-use-game-art-for-monochrome-home-achievements.md` - 会话-153 起让首页成就使用原彩色图案的单色绘制，并按可见轮廓适配标签。
 `workflow/20261128104839-update-free-mode-practice-copy.md` - 会话-149 起更新自由模式背板文案，补充无时间与目标限制的说明。
 `workflow/20261128103633-match-practice-hint-and-start-hint-size.md` - 会话-147 起让自由模式提示和开局提示共用字号与蓝色斜杠尺寸。
 `workflow/20261128102721-match-practice-hint-description-tone.md` - 会话-145 起让自由模式练习提示与联系我们说明使用同样的常规字重和灰蓝色。
@@ -125,6 +127,8 @@
 `workflow/20260214200042-run-script-always-rebuild.md` - 启动脚本改为每次先编译再启动，避免旧版本残留。
 
 ## 读取场景
+- 需要核对首页和成就页的图标配色、解锁状态刷新与像素验证时，读取 `20261229211508-match-home-achievement-colors.md`。
+- 需要回顾首页成就的单色探索与可见轮廓适配时，读取 `20261128112029-use-game-art-for-monochrome-home-achievements.md`。
 - 需要核对自由模式练习提示的五种语言文案时，读取 `20261128104839-update-free-mode-practice-copy.md`。
 - 需要调整自由模式提示或开局提示的字号、斜杠尺寸时，读取 `20261128103633-match-practice-hint-and-start-hint-size.md`。
 - 需要核对自由模式练习提示和联系我们说明的字重或颜色时，读取 `20261128102721-match-practice-hint-description-tone.md`。
@@ -254,7 +258,7 @@
 - `GameControlFeedback` 的 0.18 秒反馈仅由交互变化触发，减少动态效果时立即到位。任何模式在大厅均显示 `GameSnapshot` 的本局统计，挑战卡切换时保留独立转场。
 - 开局由 `GameStartSequence` 统一管理；`prepareRound` 仅生成预览，`beginPreparedRound` 在开场结束后启用同一棋盘并开始计时。待机 Touch Bar 显示滑轨，开局指针全部抬起后才接受交换；私有 modal 刷新保持开场进度。
 - 成就筛选由 `AchievementFilterControl` 统一绘制滑轨与数量，沿用 `NSSegmentedControl` 的真实选择值。深色版滑块使用青色，刷新列表时继续当前动画，减少动态效果时即时定位。
-- `GameIconRenderer` 保留模式图标的等比绘制与奖杯兼容；成就使用 `AchievementIconCatalog` 和 `AchievementBadgeArtwork` 的透明背景彩色游戏图案，不绘制徽章外框或底板。正式应用没有测试预览入口；`Tests/AchievementIconContactSheet.swift` 仅在 XCTest 导出全部图标，静态测试图位于 `docs/previews/`。
+- `GameIconRenderer` 保留模式图标的等比绘制与奖杯兼容。首页和成就面板共用 `AchievementIconCatalog` 中的游戏图案，未解锁显示灰度，已解锁显示原版彩色。首页按可见轮廓缩放。正式应用没有测试预览入口；`Tests/AchievementIconContactSheet.swift` 仅在 XCTest 导出全部图标，静态测试图位于 `docs/previews/`。
 - 深色大厅的四种立体方块、触控栏示意和统计图标由 `HomeLobbyArtwork` 等比绘制，减少动态效果时方块静止。历史浅色设计稿与提取图用于追溯和像素校验。
 - `experiment/ui-refactor` 探索分支使用暖白首页：左侧标题/方块插画/开始按钮，右侧模式卡片与本局实时统计，底部五枚成就及完成度；设置、玩法说明与挑战记录从顶部导航打开。
 - 本局分类数量来自 `GameState`/`GameSnapshot`，重开或实际切换模式清零；点击已选模式不清零。跨局成就继续由 `AchievementsManager` 持久化。
