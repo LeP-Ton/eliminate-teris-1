@@ -92,7 +92,7 @@
 "achievement.7.desc" = "1 回の入れ替えで、補充後の自動消去を含めて 2 連鎖以上を起こす。";
 "achievement.8.title" = "止まらぬ余波";
 "achievement.8.desc" = "1 回の入れ替えで、補充後の自動消去を含めて 3 連鎖以上を起こす。";
-"achievement.9.title" = "一手ずつ確実に";
+"achievement.9.title" = "連続消去の頂点";
 "achievement.9.desc" = "1 回のプレイで、消去する入れ替えを 5 回連続で行う。操作間隔は問わない。";
 "achievement.10.title" = "1 分の準備運動";
 "achievement.10.desc" = "60 秒の時間制で 30 個以上消去して完了。";

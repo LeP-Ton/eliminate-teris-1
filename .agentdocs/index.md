@@ -1,6 +1,7 @@
 # Agent 文档索引
 
 ## 当前变更文档
+`workflow/20261230195757-redesign-harmony-resonance-streak.md` - 会话-16 起重画「四格齐鸣」「五格共振」，第 9 项改名「连消登顶」并换用五级台阶，含五语言、原生预览及完整差异。
 `workflow/20261229235359-faceted-achievement-icons.md` - 会话-3 起在图标探索工作树重绘 32 枚成就，记录切面配色、星翼分级、首页尺寸、灰度小图回归和完整差异。
 `workflow/20261229231406-raise-home-achievement-icon-plates.md` - 会话-175 起按方案 B 将成就图标放入左上凸出的斜板，名称置中，右侧显示无圆底对勾或锁。
 `workflow/20261229211508-match-home-achievement-colors.md` - 会话-163 起首页与成就页共用灰度和彩色图案，解锁后显示原版彩色渐变。

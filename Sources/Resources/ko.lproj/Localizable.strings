@@ -92,7 +92,7 @@
 "achievement.7.desc" = "한 번의 교환으로 보충 후 자동 제거를 포함해 2회 이상 연쇄 제거하세요.";
 "achievement.8.title" = "멈추지 않는 여운";
 "achievement.8.desc" = "한 번의 교환으로 보충 후 자동 제거를 포함해 3회 이상 연쇄 제거하세요.";
-"achievement.9.title" = "한 수 한 수";
+"achievement.9.title" = "연속 제거의 정점";
 "achievement.9.desc" = "한 판에서 블록을 제거하는 교환을 5회 연속 수행하세요. 교환 사이 시간 제한은 없습니다.";
 "achievement.10.title" = "1분 준비 운동";
 "achievement.10.desc" = "60초 시간 도전을 블록 30개 이상 제거하고 완료.";

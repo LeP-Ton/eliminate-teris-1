@@ -99,7 +99,7 @@
 "achievement.7.desc" = "Trigger at least 2 clear waves from one swap, including automatic clears after refills.";
 "achievement.8.title" = "Aftershocks";
 "achievement.8.desc" = "Trigger at least 3 clear waves from one swap, including automatic clears after refills.";
-"achievement.9.title" = "Every Move Counts";
+"achievement.9.title" = "Clear Streak";
 "achievement.9.desc" = "Make 5 consecutive swaps that each clear tiles in one round, with no time limit between swaps.";
 "achievement.10.title" = "One-Minute Warmup";
 "achievement.10.desc" = "Finish a 60-second Timed Challenge with at least 30 tiles cleared.";

@@ -99,7 +99,7 @@
 "achievement.7.desc" = "一次交换触发至少 2 轮消除，包含补位后的自动消除。";
 "achievement.8.title" = "余波未平";
 "achievement.8.desc" = "一次交换触发至少 3 轮消除，包含补位后的自动消除。";
-"achievement.9.title" = "步步有解";
+"achievement.9.title" = "连消登顶";
 "achievement.9.desc" = "单局连续 5 次交换均产生消除，不限操作间隔。";
 "achievement.10.title" = "一分钟热身";
 "achievement.10.desc" = "完成 60 秒限时挑战，并消除至少 30 个方块。";
